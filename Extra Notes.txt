@@ -1,0 +1,64 @@
+Polars uses Rust's Rayon Library: Uses one thread per core instead of GIL lock. Have strict memory rules using sync (for variables), send(for sharing variables). So it's at least 2 times faster than Pandas in runtime and uses full compute capacity.
+
+If you want to strictly use incremental loads then Glue Bookmarks is the best. And this is tied to ctx & job_name. Deleting the job deletes the bookmark also. Book marks can be rewinded based on job_run_id. Either by console or by job_parameters.
+If you want to use watermarking then dynamicFrame+Push_down_predicate is the best way.
+
+UV, Poetry, TOML file:
+Poetry (matured): Install libraries with resolved dependencies + virtual env + custom plugins
+UV (newly developed): Python + (Poetry) Libraries + uvx + Speed + shared workspace - custom plugins
+Needed Export: toml file, lock file, .python-version (for uv) along with code base to fix/image the system.
+uvx: allows us to use the tool libraries that run via python CLI like ruff, black without installing them permanently. Instead it downloads into the central cache and uses it when needed, so that the pyproject.toml will be clean. Also to fix the tool's version across the team, we can put the version under dev dependency with uv add --dev ruff. Then run "uv run ruff" or to use the central cache run "uvx ruff@0.6.0 check .". The difference is one uses toml file that runs with "uv", while other uses central cache that runs with "uvx"
+
+Chunking Strategies:
+    fixed character
+    fixed token
+    recursive
+    Document based
+    Agentic
+    Semantic
+    Parent child: Retrieves and then sets the context for the answering model.
+    Late chunking (Jina AI): set the context and then chunk
+Strategies that are present from retrieval to final response in RAG Pipeline
+    Pre Retrieval:
+        Query rewriting (Single Query re-`written by model)
+        creating multiple versions of query
+        HyDE : This is made for vector search only, not BM25. Hypothetical Document Embedding is a way to make a model give a draft/hallucinated/fake answer and then use this response to search the docs for similarity. And at the end, exclude this draft response from the chunks and pass only relevant to the final model.
+        During Retrieval: Metadata filtering: Filter the vector DB data first and then search, thus having less data to search.
+    Post retrieval:
+        De-duplication:
+            Drop the duplicate chunks (This is from multiple query generation methods, taking rank of the response from each query and then create a final ranking using RRF). If a chunk is repeated across multiple, we give it a higher rank, thus ignoring the ones with lower ranks.
+            We can deduplicate by the exact chunk matching also.
+            We can also check for Chunking overlapping by getting a cosine score for one chunk to another and dropping the other with a threshold of 0.9 or more. This requires the usage of a model.
+        Ranking:
+            Reciprocal rank fusion = (1 / 60+rank_of_ANN) + (1 / 60+rank_of_BM25). 60 stops the rank #1 from overpowering the chunk that is retrieved in both ways. Works everywhere you want one rank from two ranked lists.
+            Cross Encoder Reranking - Scoring (Chunk + query) and use a model for calculating the rank/relevance.
+    Get the parent chunk after the child chunk is retrieved. So this should be the last step.
+    Context Re-ordering: Because first & Last chunk will have more weight or strong attention.
+    Response features:
+        Prompt to use only from the Context window and say I don't know when there is no context.
+        Asking Citation for quick validation.
+        Response caching for reduced token usage.
+        CRAG - Corrective RAG. A model that checks if the chunks are relevant to the query. Correct (pass), Ambiguous (hold and get extra info) and incorrect (reject)
+        self RAG - Full agentic generation loop on special reflections like:
+            Retrieve? Do I need to retrieve to answer the question
+            Relevant? Are the chunks relevant
+            Supported? Does the final response is matching with the retrieved chunk
+            useful? is the final response useful for the query asked?
+
+Snowflake Cortex is GenAI answer from Snowflake
+select *, snowflake.cortex.complete('llama3-8b','summarise this claim') as summary from claim_table where is_active = True limit 10;
+
+Broadcom AutoSys Workload Automation is an end to end orchestration -  csv file dropping on an onprem server to trigger a script to a pipeline to SNS/SES. All are API calls.
+
+Jira - A project will have multiple Epics(big feature, or large chunk). Each Epic will have a user story or Task or Bug. User story is defined in a non-technical way which will be visible to the end user. While Task is a technical requirement, which is not visible to the end user but is still needed. Like frontend & backend can be User stories while a middle ware is a Task. These Task/User stories can be divided into Sub-tasks based on complexity. We use story points to normalise the working efficiency between a Senior & Junior Data Engineer. These story points will be in the Fibonacci series (1,2,3,5,8,13,21) and if the points are greater than 13, we need to split it into sub tasks. Manager uses these story points(velocity) to forecast the project completion.
+
+STAR: Situation, Task, Action, Result
+
+SDLC: Planning or feasibility or ROI -> F & NF requirements -> HL & Detailed Technical Design -> Dev -> Test -> Deploy -> Hypercare -> Operations/Maintenance
+
+Project Governance:
+    Opportunity Register or List of tasks from Final SOW
+    Feasibility assessment - Business value, technical feasibility, Data Availability, Security Readiness, Dependency Complexity. Final score -> Recommendation (Analyze or Hold)
+    Ghantt Chart with all Phases of SDLC
+    Detailed tracker with individual developer name visibility
+    RAID Log - Risk, Action, Issue, Decision
